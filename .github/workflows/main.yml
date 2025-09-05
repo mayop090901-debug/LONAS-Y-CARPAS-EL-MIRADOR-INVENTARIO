@@ -1,0 +1,673 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sistema de Inventario para Alquiler</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f3f4f6;
+        }
+        .container {
+            max-width: 1200px;
+        }
+        table {
+            border-collapse: separate;
+            border-spacing: 0 1rem;
+        }
+        th, td {
+            padding: 0.75rem 1.5rem;
+        }
+        /* Estilos específicos para la tabla en dispositivos móviles */
+        @media (max-width: 768px) {
+            .table-responsive {
+                overflow-x: auto;
+            }
+        }
+        /* Estilos para impresión */
+        @media print {
+            body {
+                background-color: #fff;
+                color: #000;
+                margin: 0;
+                padding: 0;
+            }
+            .no-print {
+                display: none;
+            }
+            .print-table th, .print-table td {
+                padding: 8px 16px;
+                border: 1px solid #ddd;
+            }
+            .print-header {
+                text-align: center;
+                margin-bottom: 2rem;
+            }
+        }
+    </style>
+</head>
+<body class="bg-gray-100 p-4 sm:p-8 flex items-center justify-center min-h-screen">
+    <div class="container bg-white p-6 sm:p-8 rounded-2xl shadow-xl no-print">
+        <h1 class="text-3xl sm:text-4xl font-extrabold text-gray-900 text-center mb-2">Inventario de Alquiler</h1>
+        <p class="text-center text-gray-500 mb-6 sm:mb-8 text-sm sm:text-base">Administra tus artículos de forma sencilla.</p>
+
+        <!-- Mensajes de notificación -->
+        <div id="mensaje-notificacion" class="hidden mb-4 p-4 rounded-xl text-white text-center font-semibold text-sm sm:text-base"></div>
+
+        <!-- Formulario para agregar artículos -->
+        <div class="bg-gray-50 p-4 sm:p-6 rounded-xl shadow-inner mb-6 sm:mb-8">
+            <h2 class="text-xl sm:text-2xl font-bold text-gray-800 mb-4">Agregar Nuevo Artículo</h2>
+            <form id="form-agregar-articulo" class="grid grid-cols-1 md:grid-cols-5 gap-4 sm:gap-6">
+                <div>
+                    <label for="nombre" class="block text-sm font-medium text-gray-700">Nombre del Artículo</label>
+                    <input type="text" id="nombre" name="nombre" class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 p-2 text-sm" placeholder="Ej. Silla plegable" required>
+                </div>
+                <div>
+                    <label for="url-imagen" class="block text-sm font-medium text-gray-700">URL de la Imagen</label>
+                    <input type="url" id="url-imagen" name="url-imagen" class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 p-2 text-sm" placeholder="Ej. https://tusitio.com/foto.jpg">
+                </div>
+                <div>
+                    <label for="cantidad" class="block text-sm font-medium text-gray-700">Cantidad Total</label>
+                    <input type="number" id="cantidad" name="cantidad" class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 p-2 text-sm" min="1" required>
+                </div>
+                <div>
+                    <label for="costo" class="block text-sm font-medium text-gray-700">Costo por Unidad (MXN)</label>
+                    <input type="number" id="costo" name="costo" class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 p-2 text-sm" min="0" step="0.01" required>
+                </div>
+                <div>
+                    <label for="precio" class="block text-sm font-medium text-gray-700">Precio por Unidad (MXN)</label>
+                    <input type="number" id="precio" name="precio" class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 p-2 text-sm" min="0" step="0.01" required>
+                </div>
+                <div class="md:col-span-5 flex justify-center">
+                    <button type="submit" class="w-full md:w-auto px-6 py-3 bg-blue-600 text-white rounded-xl shadow-lg hover:bg-blue-700 transition-colors text-sm sm:text-base">
+                        Agregar al Inventario
+                    </button>
+                </div>
+            </form>
+        </div>
+
+        <!-- Inventario -->
+        <div>
+            <h2 class="text-xl sm:text-2xl font-bold text-gray-800 mb-4">Inventario Actual</h2>
+            <!-- Campo de búsqueda -->
+            <div class="mb-4">
+                <label for="search-input" class="block text-sm font-medium text-gray-700 sr-only">Buscar artículos</label>
+                <input type="text" id="search-input" placeholder="Buscar artículos por nombre..." class="block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 p-2 text-sm">
+            </div>
+
+            <!-- Contenedor para la tabla que permite el scroll horizontal en móviles -->
+            <div class="table-responsive">
+                <table class="w-full text-left text-sm text-gray-600">
+                    <thead class="text-gray-900 uppercase bg-gray-200 rounded-xl">
+                        <tr>
+                            <th class="py-3 px-6 rounded-l-xl">ID</th>
+                            <th class="py-3 px-6">Imagen</th>
+                            <th class="py-3 px-6">Nombre</th>
+                            <th class="py-3 px-6 text-center">Disponible</th>
+                            <th class="py-3 px-6 text-center">Alquilado</th>
+                            <th class="py-3 px-6 text-center">Total</th>
+                            <th class="py-3 px-6 text-right rounded-r-xl">Acciones</th>
+                        </tr>
+                    </thead>
+                    <tbody id="tabla-inventario" class="divide-y divide-gray-200">
+                        <!-- Los artículos se insertarán aquí con JavaScript -->
+                    </tbody>
+                </table>
+            </div>
+        </div>
+        
+        <!-- Sección de Presupuesto y Alquiler -->
+        <div class="mt-8 sm:mt-12 bg-gray-50 p-4 sm:p-6 rounded-xl shadow-inner">
+            <h2 class="text-xl sm:text-2xl font-bold text-gray-800 mb-4">Generar Presupuesto y Alquiler</h2>
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-6 mb-4 sm:mb-6">
+                <div>
+                    <label for="select-item" class="block text-sm font-medium text-gray-700">Seleccionar Artículo</label>
+                    <select id="select-item" class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 p-2 text-sm"></select>
+                </div>
+                <div>
+                    <label for="cantidad-presupuesto" class="block text-sm font-medium text-gray-700">Cantidad a Alquilar</label>
+                    <input type="number" id="cantidad-presupuesto" min="1" class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 p-2 text-sm">
+                </div>
+                <div class="flex items-end">
+                    <button id="btn-agregar-presupuesto" class="w-full px-4 sm:px-6 py-2 sm:py-3 bg-indigo-600 text-white rounded-xl shadow-lg hover:bg-indigo-700 transition-colors text-sm sm:text-base">
+                        Agregar al Presupuesto
+                    </button>
+                </div>
+            </div>
+            
+            <!-- Carrito de Presupuesto -->
+            <div id="carrito-presupuesto-vacio" class="text-center text-gray-500 hidden text-sm sm:text-base">
+                <p>El presupuesto está vacío. Agrega artículos para comenzar.</p>
+            </div>
+            <div class="table-responsive">
+                <table class="w-full text-left text-sm text-gray-600 hidden" id="tabla-presupuesto">
+                    <thead class="text-gray-900 uppercase bg-gray-200 rounded-xl">
+                        <tr>
+                            <th class="py-3 px-6 rounded-l-xl">Artículo</th>
+                            <th class="py-3 px-6 text-center">Cantidad</th>
+                            <th class="py-3 px-6 text-right rounded-r-xl">Subtotal de Alquiler</th>
+                        </tr>
+                    </thead>
+                    <tbody id="cuerpo-presupuesto"></tbody>
+                    <tfoot id="totales-presupuesto">
+                        <tr>
+                            <td colspan="2" class="py-3 px-6 text-right font-bold text-gray-900">Total de Alquiler:</td>
+                            <td id="total-alquiler" class="py-3 px-6 text-right font-bold text-gray-900"></td>
+                        </tr>
+                        <tr>
+                            <td colspan="2" class="py-3 px-6 text-right font-bold text-gray-900">Costo Total:</td>
+                            <td id="total-costo" class="py-3 px-6 text-right font-bold text-gray-900"></td>
+                        </tr>
+                        <tr>
+                            <td colspan="2" class="py-3 px-6 text-right font-bold text-green-600 text-lg">Ganancia Estimada:</td>
+                            <td id="ganancia-estimada" class="py-3 px-6 text-right font-bold text-green-600 text-lg"></td>
+                        </tr>
+                    </tfoot>
+                </table>
+            </div>
+
+            <div class="mt-6 flex flex-col sm:flex-row justify-center gap-4" id="botones-presupuesto">
+                <button id="btn-imprimir-presupuesto" class="w-full md:w-auto px-6 py-3 bg-gray-600 text-white rounded-xl shadow-lg hover:bg-gray-700 transition-colors hidden text-sm sm:text-base">
+                    Imprimir Presupuesto
+                </button>
+                <button id="btn-confirmar-alquiler" class="w-full md:w-auto px-6 py-3 bg-green-600 text-white rounded-xl shadow-lg hover:bg-green-700 transition-colors hidden text-sm sm:text-base">
+                    Confirmar Alquiler
+                </button>
+            </div>
+
+        </div>
+    </div>
+    
+    <!-- Modal -->
+    <div id="modal" class="fixed inset-0 bg-gray-900 bg-opacity-50 flex items-center justify-center p-4 hidden">
+        <div class="bg-white p-6 sm:p-8 rounded-xl shadow-2xl w-full max-w-sm">
+            <h3 id="modal-titulo" class="text-lg sm:text-xl font-bold mb-4 text-center"></h3>
+            <div id="modal-contenido">
+                <p id="modal-mensaje" class="text-center text-gray-700 mb-4 text-sm sm:text-base"></p>
+                <div id="modal-campos-modificar" class="space-y-4 hidden">
+                    <div>
+                        <label for="modal-nombre" class="block text-sm font-medium text-gray-700">Nombre del Artículo</label>
+                        <input type="text" id="modal-nombre" class="mt-1 block w-full rounded-md border-gray-300 shadow-sm p-2 text-sm">
+                    </div>
+                    <div>
+                        <label for="modal-url-imagen" class="block text-sm font-medium text-gray-700">URL de la Imagen</label>
+                        <input type="url" id="modal-url-imagen" class="mt-1 block w-full rounded-md border-gray-300 shadow-sm p-2 text-sm">
+                    </div>
+                    <div>
+                        <label for="modal-cantidad-total" class="block text-sm font-medium text-gray-700">Cantidad Total</label>
+                        <input type="number" id="modal-cantidad-total" class="mt-1 block w-full rounded-md border-gray-300 shadow-sm p-2 text-sm" min="1">
+                    </div>
+                    <div>
+                        <label for="modal-costo" class="block text-sm font-medium text-gray-700">Costo por Unidad</label>
+                        <input type="number" id="modal-costo" class="mt-1 block w-full rounded-md border-gray-300 shadow-sm p-2 text-sm" min="0" step="0.01">
+                    </div>
+                    <div>
+                        <label for="modal-precio" class="block text-sm font-medium text-gray-700">Precio por Unidad</label>
+                        <input type="number" id="modal-precio" class="mt-1 block w-full rounded-md border-gray-300 shadow-sm p-2 text-sm" min="0" step="0.01">
+                    </div>
+                </div>
+                 <div id="modal-campos-devolver" class="space-y-4 hidden">
+                    <div>
+                        <label for="modal-cantidad-devolver" class="block text-sm font-medium text-gray-700">Cantidad a Devolver</label>
+                        <input type="number" id="modal-cantidad-devolver" class="mt-1 block w-full rounded-md border-gray-300 shadow-sm p-2 text-sm" min="1">
+                    </div>
+                </div>
+            </div>
+            <div class="flex justify-around gap-4 mt-4">
+                <button id="modal-confirmar" class="w-1/2 px-4 py-2 text-white rounded-md transition-colors hover:shadow-lg text-sm"></button>
+                <button id="modal-cancelar" class="w-1/2 px-4 py-2 bg-gray-500 text-white rounded-md hover:bg-gray-600 transition-colors text-sm">Cancelar</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Array para almacenar el inventario
+        let inventario = [];
+        // Carrito para el presupuesto
+        let carritoPresupuesto = [];
+        
+        // Referencias del DOM
+        const formAgregar = document.getElementById('form-agregar-articulo');
+        const tablaInventario = document.getElementById('tabla-inventario');
+        const modal = document.getElementById('modal');
+        const modalTitulo = document.getElementById('modal-titulo');
+        const modalMensaje = document.getElementById('modal-mensaje');
+        const modalCamposModificar = document.getElementById('modal-campos-modificar');
+        const modalCamposDevolver = document.getElementById('modal-campos-devolver');
+        const modalNombre = document.getElementById('modal-nombre');
+        const modalUrlImagen = document.getElementById('modal-url-imagen');
+        const modalCantidadTotal = document.getElementById('modal-cantidad-total');
+        const modalCosto = document.getElementById('modal-costo');
+        const modalPrecio = document.getElementById('modal-precio');
+        const modalCantidadDevolver = document.getElementById('modal-cantidad-devolver');
+        const modalConfirmar = document.getElementById('modal-confirmar');
+        const modalCancelar = document.getElementById('modal-cancelar');
+        const notificacion = document.getElementById('mensaje-notificacion');
+        const selectItem = document.getElementById('select-item');
+        const cantidadPresupuesto = document.getElementById('cantidad-presupuesto');
+        const btnAgregarPresupuesto = document.getElementById('btn-agregar-presupuesto');
+        const carritoVacioMensaje = document.getElementById('carrito-presupuesto-vacio');
+        const tablaPresupuesto = document.getElementById('tabla-presupuesto');
+        const cuerpoPresupuesto = document.getElementById('cuerpo-presupuesto');
+        const totalAlquiler = document.getElementById('total-alquiler');
+        const totalCosto = document.getElementById('total-costo');
+        const gananciaEstimada = document.getElementById('ganancia-estimada');
+        const btnConfirmarAlquiler = document.getElementById('btn-confirmar-alquiler');
+        const btnImprimirPresupuesto = document.getElementById('btn-imprimir-presupuesto');
+        const searchInput = document.getElementById('search-input');
+
+        // --- Funciones de Utilidad ---
+        
+        // Guarda el inventario en localStorage
+        const guardarInventario = () => {
+            localStorage.setItem('inventarioAlquiler', JSON.stringify(inventario));
+        };
+
+        // Carga el inventario desde localStorage o usa un ejemplo si no existe
+        const cargarInventario = () => {
+            const inventarioGuardado = localStorage.getItem('inventarioAlquiler');
+            if (inventarioGuardado) {
+                try {
+                    inventario = JSON.parse(inventarioGuardado);
+                } catch (e) {
+                    console.error("Error al cargar el inventario desde localStorage:", e);
+                    inventario = [];
+                }
+            } else {
+                inventario = [
+                    { id: 'silla_001', nombre: 'Silla Plegable Blanca', costo_unidad: 50, precio_alquiler: 15, stock_total: 250, stock_alquilado: 0, url_imagen: 'https://i.ibb.co/L50n119/silla-plegable.png' },
+                    { id: 'mesa_002', nombre: 'Mesa Redonda 1.5m', costo_unidad: 350, precio_alquiler: 120, stock_total: 50, stock_alquilado: 0, url_imagen: 'https://i.ibb.co/3k5D4wX/mesa-redonda.png' },
+                    { id: 'lona_003', nombre: 'Lona 6x6m Blanca', costo_unidad: 1500, precio_alquiler: 300, stock_total: 10, stock_alquilado: 0, url_imagen: 'https://i.ibb.co/b3c7nF6/lona-blanca.png' }
+                ];
+            }
+        };
+
+        // Muestra una notificación temporal al usuario
+        const mostrarNotificacion = (mensaje, tipo) => {
+            notificacion.textContent = mensaje;
+            notificacion.classList.remove('hidden', 'bg-green-500', 'bg-red-500');
+            if (tipo === 'exito') {
+                notificacion.classList.add('bg-green-500');
+            } else if (tipo === 'error') {
+                notificacion.classList.add('bg-red-500');
+            }
+            notificacion.classList.remove('hidden');
+            setTimeout(() => {
+                notificacion.classList.add('hidden');
+            }, 3000);
+        };
+        
+        // Genera un ID único para cada artículo
+        const generarId = (nombre) => {
+            return nombre.toLowerCase().replace(/\s/g, '_') + '_' + Date.now();
+        };
+
+        // --- Eventos y Lógica Principal ---
+        
+        // Carga los datos iniciales y actualiza la tabla
+        document.addEventListener('DOMContentLoaded', () => {
+            cargarInventario();
+            renderizarInventario(inventario);
+            actualizarSelectPresupuesto();
+        });
+
+        // Controla el envío del formulario para agregar un nuevo artículo
+        formAgregar.addEventListener('submit', (e) => {
+            e.preventDefault();
+            const nombre = document.getElementById('nombre').value;
+            const urlImagen = document.getElementById('url-imagen').value;
+            const cantidad = parseInt(document.getElementById('cantidad').value);
+            const costo = parseFloat(document.getElementById('costo').value);
+            const precio = parseFloat(document.getElementById('precio').value);
+
+            const nuevoArticulo = {
+                id: generarId(nombre),
+                nombre: nombre,
+                url_imagen: urlImagen,
+                costo_unidad: costo,
+                precio_alquiler: precio,
+                stock_total: cantidad,
+                stock_alquilado: 0
+            };
+            inventario.push(nuevoArticulo);
+            guardarInventario();
+            renderizarInventario(inventario);
+            actualizarSelectPresupuesto();
+            formAgregar.reset();
+            mostrarNotificacion(`¡${nombre} se ha agregado al inventario!`, 'exito');
+        });
+        
+        // Escucha el evento de búsqueda
+        searchInput.addEventListener('input', (e) => {
+            const searchTerm = e.target.value.toLowerCase();
+            const filteredInventario = inventario.filter(articulo => 
+                articulo.nombre.toLowerCase().includes(searchTerm)
+            );
+            renderizarInventario(filteredInventario);
+        });
+
+        // Actualiza la tabla del inventario
+        function renderizarInventario(listaArticulos) {
+            tablaInventario.innerHTML = ''; // Limpia la tabla
+            listaArticulos.forEach(articulo => {
+                const fila = document.createElement('tr');
+                fila.classList.add('bg-white', 'hover:bg-gray-50', 'transition-colors', 'rounded-xl', 'shadow-sm');
+                fila.innerHTML = `
+                    <td class="py-3 px-6 rounded-l-xl">${articulo.id}</td>
+                    <td class="py-3 px-6">
+                        <img src="${articulo.url_imagen || 'https://placehold.co/50x50/e5e7eb/4b5563?text=Sin+Imagen'}" alt="Imagen de ${articulo.nombre}" class="w-12 h-12 object-cover rounded-md" onerror="this.onerror=null;this.src='https://placehold.co/50x50/e5e7eb/4b5563?text=Error';">
+                    </td>
+                    <td class="py-3 px-6 font-medium text-gray-900">${articulo.nombre}</td>
+                    <td class="py-3 px-6 text-center text-blue-600">${articulo.stock_total - articulo.stock_alquilado}</td>
+                    <td class="py-3 px-6 text-center text-red-600">${articulo.stock_alquilado}</td>
+                    <td class="py-3 px-6 text-center text-gray-900 font-semibold">${articulo.stock_total}</td>
+                    <td class="py-3 px-6 text-right rounded-r-xl">
+                        <button onclick="mostrarModal('${articulo.id}', 'devolver')" class="bg-green-500 text-white text-sm font-semibold py-1 px-3 rounded-md hover:bg-green-600 transition-colors">Devolver</button>
+                        <button onclick="mostrarModal('${articulo.id}', 'modificar')" class="bg-yellow-500 text-white text-sm font-semibold py-1 px-3 rounded-md hover:bg-yellow-600 transition-colors ml-2">Modificar</button>
+                        <button onclick="mostrarModal('${articulo.id}', 'eliminar')" class="bg-red-500 text-white text-sm font-semibold py-1 px-3 rounded-md hover:bg-red-600 transition-colors ml-2">Eliminar</button>
+                    </td>
+                `;
+                tablaInventario.appendChild(fila);
+            });
+        }
+        
+        // Actualiza el menú desplegable del presupuesto
+        function actualizarSelectPresupuesto() {
+            selectItem.innerHTML = '';
+            const opcionDefault = document.createElement('option');
+            opcionDefault.textContent = 'Selecciona un artículo...';
+            opcionDefault.value = '';
+            selectItem.appendChild(opcionDefault);
+
+            inventario.forEach(articulo => {
+                if (articulo.stock_total > articulo.stock_alquilado) {
+                    const opcion = document.createElement('option');
+                    opcion.value = articulo.id;
+                    opcion.textContent = `${articulo.nombre} (Disponibles: ${articulo.stock_total - articulo.stock_alquilado})`;
+                    selectItem.appendChild(opcion);
+                }
+            });
+        }
+
+        // Muestra el modal para diferentes acciones
+        function mostrarModal(idArticulo, tipo) {
+            const articulo = inventario.find(item => item.id === idArticulo);
+            
+            modal.style.display = 'flex';
+            modalMensaje.classList.add('hidden');
+            modalCamposModificar.classList.add('hidden');
+            modalCamposDevolver.classList.add('hidden');
+            
+            // Reestablece los event listeners para evitar duplicados
+            modalConfirmar.onclick = null;
+            
+            if (tipo === 'devolver') {
+                modalTitulo.textContent = `Devolver: ${articulo.nombre}`;
+                modalCamposDevolver.classList.remove('hidden');
+                modalMensaje.classList.remove('hidden');
+                modalMensaje.textContent = `Cantidad alquilada: ${articulo.stock_alquilado}`;
+                modalCantidadDevolver.value = '';
+                modalConfirmar.textContent = 'Devolver';
+                modalConfirmar.className = 'w-1/2 px-4 py-2 bg-green-600 text-white rounded-md transition-colors hover:bg-green-700';
+
+                modalConfirmar.onclick = () => {
+                    const cantidad = parseInt(modalCantidadDevolver.value);
+                    if (!cantidad || cantidad <= 0 || cantidad > articulo.stock_alquilado) {
+                         mostrarNotificacion(`Cantidad inválida. Máximo a devolver: ${articulo.stock_alquilado}.`, "error");
+                    } else {
+                        articulo.stock_alquilado -= cantidad;
+                        guardarInventario();
+                        renderizarInventario(inventario);
+                        actualizarSelectPresupuesto();
+                        modal.style.display = 'none';
+                        mostrarNotificacion(`Se devolvieron ${cantidad} ${articulo.nombre}(s).`, 'exito');
+                    }
+                };
+            } else if (tipo === 'modificar') {
+                 modalTitulo.textContent = `Modificar Artículo: ${articulo.nombre}`;
+                 modalCamposModificar.classList.remove('hidden');
+                 modalNombre.value = articulo.nombre;
+                 modalUrlImagen.value = articulo.url_imagen || '';
+                 modalCantidadTotal.value = articulo.stock_total;
+                 modalCosto.value = articulo.costo_unidad;
+                 modalPrecio.value = articulo.precio_alquiler;
+                 modalConfirmar.textContent = 'Guardar Cambios';
+                 modalConfirmar.className = 'w-1/2 px-4 py-2 bg-yellow-600 text-white rounded-md transition-colors hover:bg-yellow-700';
+                 
+                 modalConfirmar.onclick = () => {
+                     const nuevoNombre = modalNombre.value;
+                     const nuevaUrlImagen = modalUrlImagen.value;
+                     const nuevaCantidad = parseInt(modalCantidadTotal.value);
+                     const nuevoCosto = parseFloat(modalCosto.value);
+                     const nuevoPrecio = parseFloat(modalPrecio.value);
+
+                     if (!nuevoNombre || nuevaCantidad <= 0 || nuevoCosto < 0 || nuevoPrecio < 0) {
+                        mostrarNotificacion("Por favor, rellena todos los campos con valores válidos.", "error");
+                        return;
+                     }
+
+                     articulo.nombre = nuevoNombre;
+                     articulo.url_imagen = nuevaUrlImagen;
+                     articulo.stock_total = nuevaCantidad;
+                     articulo.costo_unidad = nuevoCosto;
+                     articulo.precio_alquiler = nuevoPrecio;
+
+                     guardarInventario();
+                     renderizarInventario(inventario);
+                     actualizarSelectPresupuesto();
+                     modal.style.display = 'none';
+                     mostrarNotificacion(`"${nuevoNombre}" ha sido modificado.`, 'exito');
+                 };
+
+            } else if (tipo === 'eliminar') {
+                 modalTitulo.textContent = `Eliminar Artículo`;
+                 modalMensaje.textContent = `¿Estás seguro de que quieres eliminar "${articulo.nombre}"? Esta acción no se puede deshacer.`;
+                 modalMensaje.classList.remove('hidden');
+                 modalConfirmar.textContent = 'Eliminar';
+                 modalConfirmar.className = 'w-1/2 px-4 py-2 bg-red-600 text-white rounded-md transition-colors hover:bg-red-700';
+
+                 modalConfirmar.onclick = () => {
+                     inventario = inventario.filter(item => item.id !== idArticulo);
+                     guardarInventario();
+                     renderizarInventario(inventario);
+                     actualizarSelectPresupuesto();
+                     modal.style.display = 'none';
+                     mostrarNotificacion(`El artículo "${articulo.nombre}" ha sido eliminado.`, 'exito');
+                 };
+            }
+        }
+
+        // Cierra el modal
+        modalCancelar.addEventListener('click', () => {
+            modal.style.display = 'none';
+        });
+
+        // --- Lógica del Presupuesto ---
+        
+        btnAgregarPresupuesto.addEventListener('click', () => {
+            const idArticulo = selectItem.value;
+            const cantidad = parseInt(cantidadPresupuesto.value);
+
+            if (!idArticulo || !cantidad || cantidad <= 0) {
+                mostrarNotificacion("Selecciona un artículo y una cantidad válida.", "error");
+                return;
+            }
+
+            const articulo = inventario.find(item => item.id === idArticulo);
+
+            if (cantidad > (articulo.stock_total - articulo.stock_alquilado)) {
+                mostrarNotificacion(`No hay suficientes ${articulo.nombre}s disponibles.`, "error");
+                return;
+            }
+
+            // Agrega el artículo al carrito o actualiza la cantidad si ya existe
+            const itemEnCarrito = carritoPresupuesto.find(item => item.id === idArticulo);
+            if (itemEnCarrito) {
+                itemEnCarrito.cantidad += cantidad;
+            } else {
+                carritoPresupuesto.push({
+                    id: articulo.id,
+                    nombre: articulo.nombre,
+                    url_imagen: articulo.url_imagen,
+                    precio: articulo.precio_alquiler,
+                    costo: articulo.costo_unidad,
+                    cantidad: cantidad
+                });
+            }
+
+            renderizarPresupuesto();
+            mostrarNotificacion(`${cantidad} ${articulo.nombre}(s) agregados al presupuesto.`, "exito");
+            cantidadPresupuesto.value = '';
+        });
+
+        function renderizarPresupuesto() {
+            if (carritoPresupuesto.length === 0) {
+                carritoVacioMensaje.classList.remove('hidden');
+                tablaPresupuesto.classList.add('hidden');
+                btnConfirmarAlquiler.classList.add('hidden');
+                btnImprimirPresupuesto.classList.add('hidden');
+                return;
+            }
+
+            carritoVacioMensaje.classList.add('hidden');
+            tablaPresupuesto.classList.remove('hidden');
+            btnConfirmarAlquiler.classList.remove('hidden');
+            btnImprimirPresupuesto.classList.remove('hidden');
+
+            cuerpoPresupuesto.innerHTML = '';
+            let totalAlquilerSuma = 0;
+            let totalCostoSuma = 0;
+
+            carritoPresupuesto.forEach(item => {
+                const subtotal = item.precio * item.cantidad;
+                const costoTotalItem = item.costo * item.cantidad;
+
+                totalAlquilerSuma += subtotal;
+                totalCostoSuma += costoTotalItem;
+
+                const fila = document.createElement('tr');
+                fila.classList.add('bg-white', 'hover:bg-gray-50', 'transition-colors', 'shadow-sm');
+                fila.innerHTML = `
+                    <td class="py-3 px-6 rounded-l-xl">${item.nombre}</td>
+                    <td class="py-3 px-6 text-center">${item.cantidad}</td>
+                    <td class="py-3 px-6 text-right rounded-r-xl">$${subtotal.toFixed(2)}</td>
+                `;
+                cuerpoPresupuesto.appendChild(fila);
+            });
+            
+            const ganancia = totalAlquilerSuma - totalCostoSuma;
+            totalAlquiler.textContent = `$${totalAlquilerSuma.toFixed(2)}`;
+            totalCosto.textContent = `$${totalCostoSuma.toFixed(2)}`;
+            gananciaEstimada.textContent = `$${ganancia.toFixed(2)}`;
+        }
+
+        btnConfirmarAlquiler.addEventListener('click', () => {
+            carritoPresupuesto.forEach(itemCarrito => {
+                const articulo = inventario.find(item => item.id === itemCarrito.id);
+                if (articulo) {
+                    articulo.stock_alquilado += itemCarrito.cantidad;
+                }
+            });
+
+            guardarInventario();
+            renderizarInventario(inventario);
+            actualizarSelectPresupuesto();
+            carritoPresupuesto = []; // Limpia el carrito
+            renderizarPresupuesto(); // Oculta la tabla del presupuesto
+            mostrarNotificacion("¡Alquiler confirmado y presupuesto aplicado!", "exito");
+        });
+
+        btnImprimirPresupuesto.addEventListener('click', () => {
+            const printContent = `
+                <div class="print-header text-center p-8">
+                    <h1 class="text-3xl font-bold">LONAS Y CARPAS EL MIRADOR</h1>
+                    <p class="text-lg">Presupuesto</p>
+                    <p>Fecha: ${new Date().toLocaleDateString()}</p>
+                </div>
+                <div class="p-8">
+                    <table class="print-table w-full border-collapse">
+                        <thead>
+                            <tr class="bg-gray-200">
+                                <th class="p-2 border border-gray-400">Artículo</th>
+                                <th class="p-2 border border-gray-400 text-center">Cantidad</th>
+                                <th class="p-2 border border-gray-400 text-right">Subtotal</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            ${carritoPresupuesto.map(item => `
+                                <tr>
+                                    <td class="p-2 border border-gray-400">${item.nombre}</td>
+                                    <td class="p-2 border border-gray-400 text-center">${item.cantidad}</td>
+                                    <td class="p-2 border border-gray-400 text-right">$${(item.precio * item.cantidad).toFixed(2)}</td>
+                                </tr>
+                            `).join('')}
+                        </tbody>
+                        <tfoot>
+                            <tr>
+                                <td colspan="2" class="p-2 text-right font-bold border border-gray-400">Total de Alquiler:</td>
+                                <td class="p-2 font-bold text-right border border-gray-400">$${carritoPresupuesto.reduce((sum, item) => sum + (item.precio * item.cantidad), 0).toFixed(2)}</td>
+                            </tr>
+                            <tr>
+                                <td colspan="2" class="p-2 text-right font-bold border border-gray-400">Costo Total:</td>
+                                <td class="p-2 font-bold text-right border border-gray-400">$${carritoPresupuesto.reduce((sum, item) => sum + (item.costo * item.cantidad), 0).toFixed(2)}</td>
+                            </tr>
+                            <tr>
+                                <td colspan="2" class="p-2 text-right font-bold border border-gray-400">Ganancia Estimada:</td>
+                                <td class="p-2 font-bold text-right border border-gray-400">$${(carritoPresupuesto.reduce((sum, item) => sum + (item.precio * item.cantidad), 0) - carritoPresupuesto.reduce((sum, item) => sum + (item.costo * item.cantidad), 0)).toFixed(2)}</td>
+                            </tr>
+                        </tfoot>
+                    </table>
+                </div>
+            `;
+            const printWindow = window.open('', '_blank');
+            printWindow.document.write(`
+                <html>
+                <head>
+                    <title>Presupuesto - LONAS Y CARPAS EL MIRADOR</title>
+                    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+                    <style>
+                        body {
+                            font-family: 'Inter', sans-serif;
+                            margin: 2rem;
+                            color: #333;
+                        }
+                        .print-header {
+                            text-align: center;
+                            margin-bottom: 2rem;
+                        }
+                        .print-table {
+                            width: 100%;
+                            border-collapse: collapse;
+                        }
+                        .print-table th, .print-table td {
+                            padding: 8px 16px;
+                            border: 1px solid #ddd;
+                            text-align: left;
+                        }
+                        .print-table th {
+                            background-color: #f3f4f6;
+                            font-weight: bold;
+                        }
+                        .text-right { text-align: right; }
+                        .text-center { text-align: center; }
+                        .font-bold { font-weight: bold; }
+                    </style>
+                </head>
+                <body>
+                    ${printContent}
+                </body>
+                </html>
+            `);
+            printWindow.document.close();
+            printWindow.focus();
+            setTimeout(() => {
+                printWindow.print();
+                printWindow.close();
+            }, 500); // Pequeño retraso para asegurar que el contenido se ha renderizado
+        });
+    </script>
+</body>
+</html>
